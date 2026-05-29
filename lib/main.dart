@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const MyApp());
+  runApp(const MyApp()); // Entry point: launches the app
 }
 
 class MyApp extends StatelessWidget {
@@ -10,88 +10,105 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Flutter Demo',
+      title: 'Lab 2 Login',
       theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple),
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.deepPurple), // Sets the app color theme
       ),
-      home: const MyHomePage(title: 'Flutter Demo Home Page'),
+      home: const LoginPage(), // Sets LoginPage as the first screen
     );
   }
 }
 
-class MyHomePage extends StatefulWidget {
-  const MyHomePage({super.key, required this.title});
-
-  final String title;
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
 
   @override
-  State<MyHomePage> createState() => _MyHomePageState();
+  State<LoginPage> createState() => _LoginPageState(); // Links widget to its state class
 }
 
-class _MyHomePageState extends State<MyHomePage> {
-  // ITEM 1: Using var instead of double, initialized to 0.0
-  var _counter = 0.0;
+class _LoginPageState extends State<LoginPage> {
+  final TextEditingController _loginController = TextEditingController(); // Reads text from the login name field
+  final TextEditingController _passwordController = TextEditingController(); // Reads text from the password field
 
-  // ITEM 2: myFontSize variable initialized to 30.0
-  double myFontSize = 30.0;
+  String imageSource = 'assets/images/question_mark.png'; // Holds the current image path, starts with question mark
 
-  // ITEM 3: Private _myFontStyle variable initialized to a TextStyle using myFontSize
-  late TextStyle _myFontStyle = TextStyle(fontSize: myFontSize);
+  void _onLoginPressed() {
+    String password = _passwordController.text; // Gets whatever the user typed in the password field
 
-  void _incrementCounter() {
     setState(() {
-      _counter++;
+      // setState triggers a UI rebuild after changing imageSource
+      if (password == 'ASDF') {
+        imageSource = 'assets/images/light_bulb.png'; // Correct password: show light bulb
+      } else {
+        imageSource = 'assets/images/stop_sign.png'; // Wrong password: show stop sign
+      }
     });
   }
 
-  // ITEM 5: _setNewValue() updates both myFontSize and _myFontStyle
-  void _setNewValue(double newValue) {
-    setState(() {
-      myFontSize = newValue;           // Update the font size variable
-      _myFontStyle = TextStyle(fontSize: myFontSize); // Rebuild the style object
-    });
+  @override
+  void dispose() {
+    _loginController.dispose(); // Frees memory used by the login controller
+    _passwordController.dispose(); // Frees memory used by the password controller
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: Text(widget.title),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary, // Uses theme color for the app bar
+        title: const Text('Lab 2 - Login Page'),
       ),
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // ITEM 4: Both Text widgets now use _myFontStyle
-            // const removed because the widget can change dynamically
-            Text(
-              'You have pushed the button this many times:',
-              style: _myFontStyle,
+      body: Column(
+        children: [
+
+          // Padding wraps the TextField to add spacing around it
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: _loginController, // Connects controller so we can read its value
+              decoration: const InputDecoration(
+                labelText: 'Login name', // Placeholder label shown inside the field
+                border: OutlineInputBorder(), // Draws a box border around the field
+              ),
             ),
-            Text(
-              '$_counter',
-              style: _myFontStyle,
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: TextField(
+              controller: _passwordController,
+              obscureText: true, // Hides typed characters so the password is not visible
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                border: OutlineInputBorder(),
+              ),
             ),
-            // Slider allows the font size to be adjusted between 10 and 100
-            Slider(
-              min: 10.0,
-              max: 100.0,
-              value: myFontSize,
-              onChanged: (value) => _setNewValue(value),
+          ),
+
+          Padding(
+            padding: const EdgeInsets.all(16.0),
+            child: ElevatedButton(
+              onPressed: _onLoginPressed, // Calls login logic when the button is tapped
+              child: const Text('Login'),
             ),
-            // Helper text showing the current font size value
-            Text(
-              'Font Size: ${myFontSize.toStringAsFixed(1)}',
-              style: const TextStyle(color: Colors.grey, fontSize: 14),
+          ),
+
+          // Semantics provides a text description of the image for screen readers
+          Semantics(
+            label: imageSource == 'assets/images/question_mark.png'
+                ? 'Question mark, please enter your password'
+                : imageSource == 'assets/images/light_bulb.png'
+                ? 'Light bulb, login successful'
+                : 'Stop sign, incorrect password',
+            child: Image.asset(
+              imageSource, // Dynamically loads whichever image path is currently stored
+              width: 300,
+              height: 300,
             ),
-          ],
-        ),
-      ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
-        child: const Icon(Icons.add),
+          ),
+
+        ],
       ),
     );
   }
