@@ -44,7 +44,7 @@ class _LoginPageState extends State<LoginPage> {
   final UserRepository _userRepository = UserRepository();
 
   // hardcoded username and password as requested for this lab
-  final String _correctUsername = 'lab06';
+  final String _correctUsername = 'admin';
   final String _correctPassword = '1234';
 
   @override
