@@ -1,0 +1,24 @@
+name: lab05
+description: "Lab05 - Login page and Profile page with encrypted storage"
+publish_to: 'none'
+version: 1.0.0
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # used to encrypt and store the user's profile data on the device
+  encrypted_shared_preferences: ^3.0.1
+
+  # used to launch the phone dialer, sms app and email app
+  url_launcher: ^6.3.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
