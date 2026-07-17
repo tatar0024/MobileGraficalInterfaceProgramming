@@ -1,5 +1,5 @@
-name: lab05
-description: "Lab05 - Login page and Profile page with encrypted storage"
+name: lab06
+description: "Lab06 - Shopping list with Listview "
 publish_to: 'none'
 version: 1.0.0
 
