@@ -4,23 +4,23 @@ publish_to: 'none'
 version: 1.0.0
 
 environment:
-  sdk: '>=3.0.0 <4.0.0'
+    sdk: '>=3.0.0 <4.0.0'
 
 dependencies:
-  flutter:
-    sdk: flutter
-  cupertino_icons: ^1.0.8
-  floor: ^1.5.0
-  sqflite: ^2.3.0
-  encrypted_shared_preferences: ^3.0.1
-  url_launcher: ^6.3.1
+    flutter:
+        sdk: flutter
+    cupertino_icons: ^1.0.8
+    floor: ^1.5.0
+    sqflite: ^2.3.0
+    encrypted_shared_preferences: ^3.0.1
+    url_launcher: ^6.3.1
 
 dev_dependencies:
-  flutter_test:
-    sdk: flutter
-  flutter_lints: ^6.0.0
-  floor_generator: ^1.5.0
-  build_runner: ^2.4.0
+    flutter_test:
+        sdk: flutter
+    flutter_lints: ^6.0.0
+    floor_generator: ^1.5.0
+    build_runner: ^2.4.0
 
 flutter:
-  uses-material-design: true
+    uses-material-design: true
