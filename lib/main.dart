@@ -1,5 +1,5 @@
 // Muhammed Burak Tatar - 041181274
-// Week 8 Lab - Shopping List with Floor Database
+// Week 9 Lab - Responsive Layout / Master-Detail pattern
 
 import 'package:flutter/material.dart';
 import 'database/app_database.dart';
@@ -7,7 +7,6 @@ import 'database/shopping_item.dart';
 import 'database/shopping_dao.dart';
 
 void main() {
-  // Veritabani acilmadan once Flutter'in hazir olmasi gerekiyor
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
@@ -32,16 +31,14 @@ class ShoppingListPage extends StatefulWidget {
 }
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
-  // Iki TextField icin controller'lar (Week 6'dan aynen kaliyor)
   final TextEditingController _itemController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController();
 
-  // ESKI: List<String> _items ve List<String> _quantities
-  // YENI: tek bir ShoppingItem listesi - veriler veritabanindan gelir
   List<ShoppingItem> _items = [];
-
-  // Veritabani islemlerini yapacak DAO nesnesi
   ShoppingDao? _shoppingDao;
+
+  // WEEK 9 - YENI: kullanicinin sectigi item. null ise detay sayfasi gosterilmez.
+  ShoppingItem? _selectedItem;
 
   @override
   void initState() {
@@ -49,7 +46,6 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     _initDatabase();
   }
 
-  // Veritabanini acar ve kayitli verileri yukler (2. madde)
   Future<void> _initDatabase() async {
     final database =
     await $FloorAppDatabase.databaseBuilder('app_database.db').build();
@@ -57,7 +53,6 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     await _refreshItems();
   }
 
-  // Veritabanindaki butun satirlari cekip ekrani gunceller
   Future<void> _refreshItems() async {
     final result = await _shoppingDao!.findAllItems();
     setState(() {
@@ -65,7 +60,6 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     });
   }
 
-  // "add" butonu: nesneyi veritabanina yazar (1. madde)
   Future<void> _addItem() async {
     if (_itemController.text.isNotEmpty &&
         _quantityController.text.isNotEmpty) {
@@ -76,45 +70,25 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
 
       await _shoppingDao?.insertItem(item);
 
-      // TextField'lari temizle
       _itemController.clear();
       _quantityController.clear();
 
-      // Listeyi veritabanindan tekrar oku
       await _refreshItems();
     }
   }
 
-  // Long press onayindan sonra veritabanindan siler (3. madde)
-  Future<void> _deleteItem(ShoppingItem item) async {
-    await _shoppingDao?.deleteItem(item);
-    await _refreshItems();
-  }
+  // WEEK 9 - 3. madde: hem veritabanindan hem listeden siler,
+  // sonra detay sayfasini kapatir.
+  Future<void> _deleteSelectedItem() async {
+    if (_selectedItem == null) return;
 
-  // Silme onayi soran AlertDialog (Week 6'daki dialog, sadece icerigi degisti)
-  void _confirmDelete(ShoppingItem item) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        return AlertDialog(
-          title: const Text('Delete Item'),
-          content: Text('Do you want to delete "${item.name}"?'),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('No'),
-            ),
-            TextButton(
-              onPressed: () {
-                _deleteItem(item);
-                Navigator.pop(context);
-              },
-              child: const Text('Yes'),
-            ),
-          ],
-        );
-      },
-    );
+    await _shoppingDao?.deleteItem(_selectedItem!);
+
+    setState(() {
+      _selectedItem = null; // silinen itemin detayi artik gosterilmesin
+    });
+
+    await _refreshItems();
   }
 
   @override
@@ -124,71 +98,168 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     super.dispose();
   }
 
+  // =========================================================================
+  // WEEK 9 - ANA MANTIK: ekran boyutuna gore hangi sayfanin gosterilecegine
+  // karar verir.
+  // =========================================================================
+  Widget reactiveLayout(BuildContext bc) {
+    var size = MediaQuery.of(context).size; // ekranin boyutunu al
+    var height = size.height;
+    var width = size.width;
+
+    if ((width > height) && (width > 720)) {
+      // Tablet / masaustu / yatay mod -> ikisi yan yana
+      return Row(
+        children: [
+          Expanded(flex: 1, child: listPage(bc)),
+          Expanded(flex: 3, child: detailsPage(bc)),
+        ],
+      );
+    } else {
+      // Telefon / dikey mod -> tek seferde tek sayfa
+      if (_selectedItem == null) {
+        return listPage(bc);
+      } else {
+        return detailsPage(bc);
+      }
+    }
+  }
+
+  // =========================================================================
+  // WEEK 9 - Detay sayfasi: isim, quantity, database id + Delete ve Close
+  // =========================================================================
+  Widget detailsPage(BuildContext context) {
+    if (_selectedItem == null) {
+      // Hicbir sey secilmemis (sadece yatay modda gorunur)
+      return const Center(
+        child: Text('Select an item from the list to see the details'),
+      );
+    }
+
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text(
+            'Item name: ${_selectedItem!.name}',
+            style: const TextStyle(fontSize: 20),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Quantity: ${_selectedItem!.quantity}',
+            style: const TextStyle(fontSize: 20),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Database id: ${_selectedItem!.id}',
+            style: const TextStyle(fontSize: 20),
+          ),
+          const SizedBox(height: 24),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // 3. madde
+              ElevatedButton(
+                onPressed: _deleteSelectedItem,
+                child: const Text('Delete'),
+              ),
+              const SizedBox(width: 16),
+              // 4. madde: sadece secimi temizler, veritabanina dokunmaz
+              OutlinedButton(
+                onPressed: () {
+                  setState(() {
+                    _selectedItem = null;
+                  });
+                },
+                child: const Text('Close'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // =========================================================================
+  // Liste sayfasi - Week 8'den geliyor, tek fark: onLongPress yerine onTap
+  // =========================================================================
+  Widget listPage(BuildContext context) {
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(8.0),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _itemController,
+                      decoration: const InputDecoration(
+                        hintText: 'Type the item here',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SizedBox(
+                    width: 90,
+                    child: TextField(
+                      controller: _quantityController,
+                      keyboardType: TextInputType.number,
+                      decoration: const InputDecoration(
+                        hintText: 'Quantity',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton(
+                  onPressed: _addItem,
+                  child: const Text('Add'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _items.isEmpty
+              ? const Center(child: Text('There are no items in the list'))
+              : ListView.builder(
+            itemCount: _items.length,
+            itemBuilder: (context, index) {
+              final item = _items[index];
+              return ListTile(
+                title: Text(
+                  '${index + 1}: ${item.name}   quantity: ${item.quantity}',
+                ),
+                // WEEK 9 - 1. madde: long press yerine tap
+                onTap: () {
+                  setState(() {
+                    _selectedItem = item;
+                  });
+                },
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Shopping List'),
       ),
-      // Veritabani acilana kadar yuklenme cemberi goster
       body: _shoppingDao == null
           ? const Center(child: CircularProgressIndicator())
-          : Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.all(8.0),
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _itemController,
-                    decoration: const InputDecoration(
-                      hintText: 'Type the item here',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SizedBox(
-                  width: 90,
-                  child: TextField(
-                    controller: _quantityController,
-                    keyboardType: TextInputType.number,
-                    decoration: const InputDecoration(
-                      hintText: 'Quantity',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ElevatedButton(
-                  onPressed: _addItem,
-                  child: const Text('Add'),
-                ),
-              ],
-            ),
-          ),
-          Expanded(
-            child: _items.isEmpty
-                ? const Center(child: Text('There are no items in the list'))
-                : ListView.builder(
-              itemCount: _items.length,
-              itemBuilder: (context, index) {
-                final item = _items[index];
-                return GestureDetector(
-                  onLongPress: () => _confirmDelete(item),
-                  child: ListTile(
-                    title: Text(
-                      '${index + 1}: ${item.name}   quantity: ${item.quantity}',
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
+          : reactiveLayout(context),
     );
   }
 }
- 
