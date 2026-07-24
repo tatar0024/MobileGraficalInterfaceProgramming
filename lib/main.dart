@@ -1,9 +1,14 @@
 // Muhammed Burak Tatar - 041181274
-// Week 6 Lab - Shopping List (ListView)
+// Week 8 Lab - Shopping List with Floor Database
 
 import 'package:flutter/material.dart';
+import 'database/app_database.dart';
+import 'database/shopping_item.dart';
+import 'database/shopping_dao.dart';
 
 void main() {
+  // Veritabani acilmadan once Flutter'in hazir olmasi gerekiyor
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const MyApp());
 }
 
@@ -27,51 +32,82 @@ class ShoppingListPage extends StatefulWidget {
 }
 
 class _ShoppingListPageState extends State<ShoppingListPage> {
-  // Controllers for the two TextFields
+  // Iki TextField icin controller'lar (Week 6'dan aynen kaliyor)
   final TextEditingController _itemController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController();
 
-  // Lists holding the item names and their quantities
-  final List<String> _items = [];
-  final List<String> _quantities = [];
+  // ESKI: List<String> _items ve List<String> _quantities
+  // YENI: tek bir ShoppingItem listesi - veriler veritabanindan gelir
+  List<ShoppingItem> _items = [];
 
-  // Adds the typed item and quantity to the list, then clears the TextFields
-  void _addItem() {
-    if (_itemController.text.isNotEmpty && _quantityController.text.isNotEmpty) {
-      setState(() {
-        _items.add(_itemController.text);
-        _quantities.add(_quantityController.text);
-      });
-      // Clear the TextFields after adding
+  // Veritabani islemlerini yapacak DAO nesnesi
+  ShoppingDao? _shoppingDao;
+
+  @override
+  void initState() {
+    super.initState();
+    _initDatabase();
+  }
+
+  // Veritabanini acar ve kayitli verileri yukler (2. madde)
+  Future<void> _initDatabase() async {
+    final database =
+    await $FloorAppDatabase.databaseBuilder('app_database.db').build();
+    _shoppingDao = database.shoppingDao;
+    await _refreshItems();
+  }
+
+  // Veritabanindaki butun satirlari cekip ekrani gunceller
+  Future<void> _refreshItems() async {
+    final result = await _shoppingDao!.findAllItems();
+    setState(() {
+      _items = result;
+    });
+  }
+
+  // "add" butonu: nesneyi veritabanina yazar (1. madde)
+  Future<void> _addItem() async {
+    if (_itemController.text.isNotEmpty &&
+        _quantityController.text.isNotEmpty) {
+      final item = ShoppingItem(
+        name: _itemController.text,
+        quantity: _quantityController.text,
+      );
+
+      await _shoppingDao?.insertItem(item);
+
+      // TextField'lari temizle
       _itemController.clear();
       _quantityController.clear();
+
+      // Listeyi veritabanindan tekrar oku
+      await _refreshItems();
     }
   }
 
-  // Shows a dialog asking if the user wants to delete the item
-  void _confirmDelete(int index) {
+  // Long press onayindan sonra veritabanindan siler (3. madde)
+  Future<void> _deleteItem(ShoppingItem item) async {
+    await _shoppingDao?.deleteItem(item);
+    await _refreshItems();
+  }
+
+  // Silme onayi soran AlertDialog (Week 6'daki dialog, sadece icerigi degisti)
+  void _confirmDelete(ShoppingItem item) {
     showDialog(
       context: context,
       builder: (BuildContext context) {
         return AlertDialog(
           title: const Text('Delete Item'),
-          content: Text('Do you want to delete "${_items[index]}"?'),
+          content: Text('Do you want to delete "${item.name}"?'),
           actions: [
-            // "No" button: just close the dialog, nothing changes
             TextButton(
-              onPressed: () {
-                Navigator.of(context).pop();
-              },
+              onPressed: () => Navigator.pop(context),
               child: const Text('No'),
             ),
-            // "Yes" button: remove the item and close the dialog
             TextButton(
               onPressed: () {
-                setState(() {
-                  _items.removeAt(index);
-                  _quantities.removeAt(index);
-                });
-                Navigator.of(context).pop();
+                _deleteItem(item);
+                Navigator.pop(context);
               },
               child: const Text('Yes'),
             ),
@@ -81,38 +117,11 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
     );
   }
 
-  // Builds the list section: a message if empty, otherwise a ListView
-  Widget ListPage() {
-    if (_items.isEmpty) {
-      // Show a message when there are no items
-      return const Center(
-        child: Text('There are no items in the list'),
-      );
-    }
-
-    return ListView.builder(
-      itemCount: _items.length,
-      itemBuilder: (BuildContext context, int index) {
-        return GestureDetector(
-          // Long-press brings up the delete confirmation dialog
-          onLongPress: () {
-            _confirmDelete(index);
-          },
-          child: Padding(
-            padding: const EdgeInsets.all(12.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                // Row number and item name on the left
-                Text('${index + 1}: ${_items[index]}'),
-                // Quantity on the right
-                Text('Quantity: ${_quantities[index]}'),
-              ],
-            ),
-          ),
-        );
-      },
-    );
+  @override
+  void dispose() {
+    _itemController.dispose();
+    _quantityController.dispose();
+    super.dispose();
   }
 
   @override
@@ -121,35 +130,37 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       appBar: AppBar(
         title: const Text('Shopping List'),
       ),
-      body: Column(
+      // Veritabani acilana kadar yuklenme cemberi goster
+      body: _shoppingDao == null
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
         children: [
-          // Input row: item name, quantity, and Add button
           Padding(
             padding: const EdgeInsets.all(8.0),
             child: Row(
               children: [
-                // TextField for the item name
                 Expanded(
                   child: TextField(
                     controller: _itemController,
                     decoration: const InputDecoration(
-                      hintText: 'Item name',
+                      hintText: 'Type the item here',
+                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                // TextField for the quantity
-                Expanded(
+                SizedBox(
+                  width: 90,
                   child: TextField(
                     controller: _quantityController,
                     keyboardType: TextInputType.number,
                     decoration: const InputDecoration(
                       hintText: 'Quantity',
+                      border: OutlineInputBorder(),
                     ),
                   ),
                 ),
                 const SizedBox(width: 8),
-                // Add button
                 ElevatedButton(
                   onPressed: _addItem,
                   child: const Text('Add'),
@@ -157,12 +168,27 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               ],
             ),
           ),
-          // The list takes up the remaining space
           Expanded(
-            child: ListPage(),
+            child: _items.isEmpty
+                ? const Center(child: Text('There are no items in the list'))
+                : ListView.builder(
+              itemCount: _items.length,
+              itemBuilder: (context, index) {
+                final item = _items[index];
+                return GestureDetector(
+                  onLongPress: () => _confirmDelete(item),
+                  child: ListTile(
+                    title: Text(
+                      '${index + 1}: ${item.name}   quantity: ${item.quantity}',
+                    ),
+                  ),
+                );
+              },
+            ),
           ),
         ],
       ),
     );
   }
 }
+ 

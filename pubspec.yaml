@@ -1,5 +1,5 @@
 name: lab06
-description: "Lab06 - Shopping list with Listview "
+description: "Lab06 - Shopping list with Floor database"
 publish_to: 'none'
 version: 1.0.0
 
@@ -9,16 +9,16 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-
-  # used to encrypt and store the user's profile data on the device
-  encrypted_shared_preferences: ^3.0.1
-
-  # used to launch the phone dialer, sms app and email app
-  url_launcher: ^6.3.1
+  cupertino_icons: ^1.0.8
+  floor: ^1.5.0
+  sqflite: ^2.3.0
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  flutter_lints: ^6.0.0
+  floor_generator: ^1.5.0
+  build_runner: ^2.4.0
 
 flutter:
   uses-material-design: true
