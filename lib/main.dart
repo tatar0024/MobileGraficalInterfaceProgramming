@@ -1,7 +1,10 @@
 // Muhammed Burak Tatar - 041181274
-// Week 6 Lab - Shopping List (ListView)
+// Week 8 Lab - Shopping List with Floor database persistence
 
 import 'package:flutter/material.dart';
+import 'database.dart';
+import 'shopping_item.dart';
+import 'shopping_item_dao.dart';
 
 void main() {
   runApp(const MyApp());
@@ -31,17 +34,49 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
   final TextEditingController _itemController = TextEditingController();
   final TextEditingController _quantityController = TextEditingController();
 
-  // Lists holding the item names and their quantities
-  final List<String> _items = [];
-  final List<String> _quantities = [];
+  // List holding the shopping items shown on screen
+  final List<ShoppingItem> _items = [];
 
-  // Adds the typed item and quantity to the list, then clears the TextFields
+  // DAO used to talk to the database
+  late ShoppingItemDao _dao;
+
+  @override
+  void initState() {
+    super.initState();
+    // Open the database and load previously saved items on startup
+    _loadDatabase();
+  }
+
+  // Builds the database connection and loads all saved items into the list
+  Future<void> _loadDatabase() async {
+    final database =
+    await $FloorAppDatabase.databaseBuilder('app_database.db').build();
+    _dao = database.shoppingItemDao;
+
+    // Load everything that was saved before
+    final savedItems = await _dao.getAllItems();
+    setState(() {
+      _items.addAll(savedItems);
+    });
+  }
+
+  // Adds the typed item to the list AND inserts it into the database
   void _addItem() {
     if (_itemController.text.isNotEmpty && _quantityController.text.isNotEmpty) {
+      // Create the item with a unique id
+      final newItem = ShoppingItem(
+        ShoppingItem.ID++,
+        _itemController.text,
+        _quantityController.text,
+      );
+
+      // Insert into the database using the DAO
+      _dao.insertItem(newItem);
+
       setState(() {
-        _items.add(_itemController.text);
-        _quantities.add(_quantityController.text);
+        _items.add(newItem);
       });
+
       // Clear the TextFields after adding
       _itemController.clear();
       _quantityController.clear();
@@ -55,7 +90,7 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
       builder: (BuildContext context) {
         return AlertDialog(
           title: const Text('Delete Item'),
-          content: Text('Do you want to delete "${_items[index]}"?'),
+          content: Text('Do you want to delete "${_items[index].name}"?'),
           actions: [
             // "No" button: just close the dialog, nothing changes
             TextButton(
@@ -64,12 +99,14 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               },
               child: const Text('No'),
             ),
-            // "Yes" button: remove the item and close the dialog
+            // "Yes" button: remove the item from the list AND the database
             TextButton(
               onPressed: () {
+                // Delete from the database using the DAO
+                _dao.deleteItem(_items[index]);
+
                 setState(() {
                   _items.removeAt(index);
-                  _quantities.removeAt(index);
                 });
                 Navigator.of(context).pop();
               },
@@ -104,9 +141,9 @@ class _ShoppingListPageState extends State<ShoppingListPage> {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 // Row number and item name on the left
-                Text('${index + 1}: ${_items[index]}'),
+                Text('${index + 1}: ${_items[index].name}'),
                 // Quantity on the right
-                Text('Quantity: ${_quantities[index]}'),
+                Text('Quantity: ${_items[index].quantity}'),
               ],
             ),
           ),
